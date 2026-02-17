@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reddit Dodge</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;700&display=swap');
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            overflow: hidden;
+            background: #0a0a0f;
+            font-family: 'IBM Plex Mono', monospace;
+        }
+        
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        canvas { display: block; }
+        
+        #ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            color: #fff;
+        }
+        
+        #score-display {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 24px;
+            font-weight: 700;
+            text-shadow: 0 0 10px #ff4500, 0 0 20px #ff450080;
+        }
+        
+        #lives-display {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 24px;
+            display: flex;
+            gap: 8px;
+        }
+        
+        .heart {
+            color: #ff4500;
+            text-shadow: 0 0 10px #ff4500;
+        }
+        
+        .heart.lost {
+            color: #333;
+            text-shadow: none;
+        }
+        
+        #title-display {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 14px;
+            color: #999;
+            text-align: center;
+            max-width: 80%;
+        }
+        
+        #game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            display: none;
+            pointer-events: auto;
+        }
+        
+        #game-over h1 {
+            font-size: 48px;
+            color: #ff4500;
+            text-shadow: 0 0 30px #ff4500;
+            margin-bottom: 20px;
+        }
+        
+        #game-over p {
+            font-size: 24px;
+            margin-bottom: 30px;
+        }
+        
+        #restart-btn {
+            background: #ff4500;
+            color: #fff;
+            border: none;
+            padding: 15px 40px;
+            font-size: 18px;
+            font-family: inherit;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        
+        #restart-btn:hover {
+            background: #ff6a00;
+            transform: scale(1.05);
+            box-shadow: 0 0 30px #ff450080;
+        }
+        
+        #start-screen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            pointer-events: auto;
+        }
+        
+        #start-screen h1 {
+            font-size: 56px;
+            color: #ff4500;
+            text-shadow: 0 0 40px #ff4500;
+            margin-bottom: 10px;
+        }
+        
+        #start-screen .subtitle {
+            font-size: 18px;
+            color: #888;
+            margin-bottom: 40px;
+        }
+        
+        #start-screen p {
+            font-size: 16px;
+            color: #666;
+            margin-bottom: 30px;
+            line-height: 1.8;
+        }
+        
+        #start-btn {
+            background: linear-gradient(135deg, #ff4500, #ff6a00);
+            color: #fff;
+            border: none;
+            padding: 18px 60px;
+            font-size: 20px;
+            font-family: inherit;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            font-weight: 700;
+        }
+        
+        #start-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 40px #ff450080;
+        }
+        
+        #view-source {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            font-size: 12px;
+            color: #444;
+            text-decoration: none;
+        }
+        
+        #view-source:hover {
+            color: #ff4500;
+        }
+        
+        .shake {
+            animation: shake 0.3s ease-out;
+        }
+        
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0); }
+            20% { transform: translate(-10px, 5px); }
+            40% { transform: translate(10px, -5px); }
+            60% { transform: translate(-5px, 10px); }
+            80% { transform: translate(5px, -10px); }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="ui">
+            <div id="score-display">SCORE: 0</div>
+            <div id="lives-display">
+                <span class="heart">♥</span>
+                <span class="heart">♥</span>
+                <span class="heart">♥</span>
+            </div>
+            <div id="title-display"></div>
+            
+            <div id="start-screen">
+                <h1>REDDIT DODGE</h1>
+                <div class="subtitle">Dodge the trending posts!</div>
+                <p>Use ← → or A/D to move<br>Survive as long as you can</p>
+                <button id="start-btn">START</button>
+            </div>
+            
+            <div id="game-over">
+                <h1>GAME OVER</h1>
+                <p>Final Score: <span id="final-score">0</span></p>
+                <button id="restart-btn">PLAY AGAIN</button>
+            </div>
+            
+            <a id="view-source" href="https://github.com/nishivector/reddit-dodge" target="_blank">View Source</a>
+        </div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "tone": "https://cdn.jsdelivr.net/npm/tone@14.8.49/+esm"
+        }
+    }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import * as Tone from 'tone';
+
+        // Reddit post titles for the game
+        const redditPosts = [
+            "Republican Joins With Dems on Constitutional Amendment",
+            "Did anyone buy a ring?",
+            "Michael Jordan Daytona 500",
+            "I don't usually do fanart",
+            "We're going backwards",
+            "Interesting celebration choice",
+            "Chugging tea",
+            " ICE Posts ",
+            "Millennials",
+            "UnderReportedNews",
+            "LivestreamFail",
+            "Woody Harrelson",
+            "president",
+            "pardon",
+            "Congress",
+            "constitutional",
+            "Daytona 500",
+            "NBA",
+            "Michael Jordan",
+            "young boy",
+            "Legislative Branch",
+            "Actual Fail",
+            "APPROVED B-LISTERS"
+        ];
+
+        const subreddits = [
+            { name: 'r/law', color: 0x4a90d9 },
+            { name: 'r/Millennials', color: 0xff66ac },
+            { name: 'r/UnderReportedNews', color: 0xffd000 },
+            { name: 'r/LivestreamFail', color: 0xcf1ce3 },
+            { name: 'r/illinois', color: 0x46d160 },
+            { name: 'r/SipsTea', color: 0x46d160 },
+            { name: 'r/Fauxmoi', color: 0xff0572 }
+        ];
+
+        // Game state
+        let gameState = 'start';
+        let score = 0;
+        let lives = 3;
+        let difficulty = 1;
+        let lastSpawnTime = 0;
+        let spawnInterval = 1500;
+        let gameStartTime = 0;
+
+        // Three.js setup
+        const container = document.getElementById('game-container');
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.z = 30;
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setClearColor(0x0a0a0f);
+        container.insertBefore(renderer.domElement, container.firstChild);
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+        scene.add(ambientLight);
+
+        const pointLight = new THREE.PointLight(0xff4500, 1, 100);
+        pointLight.position.set(0, 20, 20);
+        scene.add(pointLight);
+
+        // Background grid
+        const gridHelper = new THREE.GridHelper(60, 30, 0x1a1a2e, 0x1a1a2e);
+        gridHelper.position.y = -10;
+        gridHelper.rotation.x = 0;
+        scene.add(gridHelper);
+
+        // Player
+        const playerGeometry = new THREE.OctahedronGeometry(0.8, 0);
+        const playerMaterial = new THREE.MeshStandardMaterial({
+            color: 0xff4500,
+            emissive: 0xff4500,
+            emissiveIntensity: 0.5,
+            metalness: 0.8,
+            roughness: 0.2
+        });
+        const player = new THREE.Mesh(playerGeometry, playerMaterial);
+        player.position.y = -8;
+        player.position.x = 0;
+        scene.add(player);
+
+        // Player glow
+        const glowGeometry = new THREE.SphereGeometry(1.2, 16, 16);
+        const glowMaterial = new THREE.MeshBasicMaterial({
+            color: 0xff4500,
+            transparent: true,
+            opacity: 0.2
+        });
+        const playerGlow = new THREE.Mesh(glowGeometry, glowMaterial);
+        player.add(playerGlow);
+
+        // Falling posts array
+        let fallingPosts = [];
+        let particles = [];
+
+        // Input
+        const keys = { left: false, right: false };
+        let playerVelocity = 0;
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+        });
+
+        // Touch controls for mobile
+        let touchStartX = 0;
+        document.addEventListener('touchstart', (e) => {
+            touchStartX = e.touches[0].clientX;
+            const screenWidth = window.innerWidth;
+            if (touchStartX < screenWidth / 2) {
+                keys.left = true;
+                keys.right = false;
+            } else {
+                keys.right = true;
+                keys.left = false;
+            }
+        });
+
+        document.addEventListener('touchend', () => {
+            keys.left = false;
+            keys.right = false;
+        });
+
+        document.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            const touchX = e.touches[0].clientX;
+            const screenWidth = window.innerWidth;
+            if (touchX < screenWidth / 2) {
+                keys.left = true;
+                keys.right = false;
+            } else {
+                keys.right = true;
+                keys.left = false;
+            }
+        }, { passive: false });
+
+        // Audio
+        let synth, hitSynth, bgmStarted = false;
+        let audioInitialized = false;
+
+        async function initAudio() {
+            if (audioInitialized) return true;
+            try {
+                await Tone.start();
+                
+                synth = new Tone.Synth({
+                    oscillator: { type: 'square' },
+                    envelope: { attack: 0.01, decay: 0.1, sustain: 0.1, release: 0.2 }
+                }).toDestination();
+                synth.volume.value = -10;
+
+                hitSynth = new Tone.MembraneSynth({
+                    pitchDecay: 0.05,
+                    octaves: 4,
+                    envelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.2 }
+                }).toDestination();
+                hitSynth.volume.value = -5;
+
+                // Background drone with error handling
+                try {
+                    const drone = new Tone.Player({
+                        url: 'https://tonejs.github.io/audio/drone.mp3',
+                        loop: true,
+                        volume: -20
+                    }).toDestination();
+                    drone.autostart = true;
+                } catch (e) {
+                    console.log('Background audio not available, continuing without');
+                }
+                
+                audioInitialized = true;
+                return true;
+            } catch (e) {
+                console.log('Audio initialization failed:', e);
+                return false;
+            }
+        }
+
+        function playHitSound() {
+            if (hitSynth) {
+                hitSynth.triggerAttackRelease('C2', '8n');
+            }
+        }
+
+        function playSpawnSound() {
+            if (synth) {
+                synth.triggerAttackRelease('G5', '32n');
+            }
+        }
+
+        // Create falling post
+        function createFallingPost() {
+            const postIndex = Math.floor(Math.random() * redditPosts.length);
+            const subIndex = Math.floor(Math.random() * subreddits.length);
+            const subreddit = subreddits[subIndex];
+            const title = redditPosts[postIndex];
+
+            // Create 3D text using canvas
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = 512;
+            canvas.height = 64;
+
+            ctx.fillStyle = '#1a1a2e';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.strokeStyle = '#ff4500';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(5, 5, canvas.width - 10, canvas.height - 10);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 24px IBM Plex Mono, monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(title.substring(0, 40), canvas.width / 2, canvas.height / 2 + 8);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.minFilter = THREE.LinearFilter;
+
+            const planeGeometry = new THREE.PlaneGeometry(8, 1.5);
+            const planeMaterial = new THREE.MeshBasicMaterial({
+                map: texture,
+                transparent: true,
+                side: THREE.DoubleSide
+            });
+
+            const post = new THREE.Mesh(planeGeometry, planeMaterial);
+            
+            // Random X position
+            const xRange = 12;
+            post.position.x = (Math.random() - 0.5) * xRange * 2;
+            post.position.y = 15;
+            post.position.z = 0;
+
+            post.userData = {
+                title: title,
+                subreddit: subreddit,
+                speed: (2 + Math.random() * 2) * difficulty,
+                rotation: (Math.random() - 0.5) * 0.5
+            };
+
+            scene.add(post);
+            fallingPosts.push(post);
+            
+            playSpawnSound();
+        }
+
+        // Create particles
+        function createParticles(position, color, count = 15) {
+            for (let i = 0; i < count; i++) {
+                const geometry = new THREE.SphereGeometry(0.1, 8, 8);
+                const material = new THREE.MeshBasicMaterial({ color });
+                const particle = new THREE.Mesh(geometry, material);
+                
+                particle.position.copy(position);
+                
+                particle.userData = {
+                    velocity: new THREE.Vector3(
+                        (Math.random() - 0.5) * 0.5,
+                        (Math.random() - 0.5) * 0.5,
+                        (Math.random() - 0.5) * 0.5
+                    ),
+                    life: 1.0
+                };
+                
+                scene.add(particle);
+                particles.push(particle);
+            }
+        }
+
+        // Screen shake
+        function screenShake() {
+            const ui = document.getElementById('ui');
+            ui.classList.add('shake');
+            setTimeout(() => ui.classList.remove('shake'), 300);
+            
+            camera.position.x = (Math.random() - 0.5) * 0.5;
+            camera.position.y = (Math.random() - 0.5) * 0.5;
+            setTimeout(() => {
+                camera.position.x = 0;
+                camera.position.y = 0;
+            }, 100);
+        }
+
+        // Update game
+        function updateGame(delta) {
+            if (gameState !== 'playing') return;
+
+            // Player movement
+            const acceleration = 0.8;
+            const friction = 0.9;
+            const maxSpeed = 0.5;
+
+            if (keys.left) playerVelocity -= acceleration * delta;
+            if (keys.right) playerVelocity += acceleration * delta;
+            playerVelocity *= friction;
+            playerVelocity = Math.max(-maxSpeed, Math.min(maxSpeed, playerVelocity));
+
+            player.position.x += playerVelocity * 60 * delta;
+            player.position.x = Math.max(-14, Math.min(14, player.position.x));
+
+            // Player rotation
+            player.rotation.z -= playerVelocity * 2;
+            player.rotation.y += delta * 2;
+
+            // Spawn posts
+            const now = Date.now();
+            if (now - lastSpawnTime > spawnInterval) {
+                createFallingPost();
+                lastSpawnTime = now;
+                
+                // Increase difficulty - spawn interval decreases with difficulty
+                spawnInterval = Math.max(400, 1500 - (difficulty - 1) * 80);
+            }
+
+            // Update falling posts
+            for (let i = fallingPosts.length - 1; i >= 0; i--) {
+                const post = fallingPosts[i];
+                post.position.y -= post.userData.speed * delta;
+                post.rotation.z += post.userData.rotation * delta;
+
+                // Check collision with player
+                const dx = Math.abs(post.position.x - player.position.x);
+                const dy = Math.abs(post.position.y - player.position.y);
+
+                if (dx < 4 && dy < 1.5) {
+                    // Hit!
+                    createParticles(post.position.clone(), 0xff4500);
+                    screenShake();
+                    playHitSound();
+                    
+                    scene.remove(post);
+                    fallingPosts.splice(i, 1);
+                    
+                    lives--;
+                    updateLivesDisplay();
+                    
+                    if (lives <= 0) {
+                        gameOver();
+                    }
+                    continue;
+                }
+
+                // Remove if off screen
+                if (post.position.y < -15) {
+                    scene.remove(post);
+                    fallingPosts.splice(i, 1);
+                    score += 10 * difficulty;
+                    updateScoreDisplay();
+                }
+            }
+
+            // Update particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const particle = particles[i];
+                particle.position.add(particle.userData.velocity);
+                particle.userData.life -= delta * 2;
+                particle.material.opacity = particle.userData.life;
+                
+                if (particle.userData.life <= 0) {
+                    scene.remove(particle);
+                    particles.splice(i, 1);
+                }
+            }
+
+            // Difficulty scaling (capped at 15 to prevent negative spawn interval)
+            difficulty = Math.min(15, 1 + Math.floor((Date.now() - gameStartTime) / 10000) * 0.2);
+        }
+
+        // UI Updates
+        function updateScoreDisplay() {
+            document.getElementById('score-display').textContent = `SCORE: ${score}`;
+        }
+
+        function updateLivesDisplay() {
+            const hearts = document.querySelectorAll('.heart');
+            hearts.forEach((heart, i) => {
+                heart.classList.toggle('lost', i >= lives);
+            });
+        }
+
+        function updateCurrentPost() {
+            if (fallingPosts.length > 0) {
+                const closest = fallingPosts.reduce((a, b) => 
+                    a.position.y < b.position.y ? a : b
+                );
+                document.getElementById('title-display').textContent = 
+                    `${closest.userData.subreddit.name}: ${closest.userData.title}`;
+            }
+        }
+
+        // Game states
+        function startGame() {
+            gameState = 'playing';
+            score = 0;
+            lives = 3;
+            difficulty = 1;
+            spawnInterval = 1500;
+            gameStartTime = Date.now();
+            lastSpawnTime = 0;
+
+            // Clear existing posts
+            fallingPosts.forEach(p => scene.remove(p));
+            fallingPosts = [];
+            particles.forEach(p => scene.remove(p));
+            particles = [];
+
+            player.position.x = 0;
+
+            updateScoreDisplay();
+            updateLivesDisplay();
+
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('game-over').style.display = 'none';
+
+            if (!bgmStarted) {
+                initAudio();
+                bgmStarted = true;
+            }
+        }
+
+        function gameOver() {
+            gameState = 'gameover';
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('game-over').style.display = 'block';
+        }
+
+        // Event listeners
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('restart-btn').addEventListener('click', startGame);
+
+        // View source
+        document.getElementById('view-source').href = window.location.href;
+
+        // Resize handler
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Animation loop
+        let lastTime = 0;
+        function animate(time) {
+            requestAnimationFrame(animate);
+            
+            const delta = Math.min((time - lastTime) / 1000, 0.1);
+            lastTime = time;
+
+            updateGame(delta);
+            updateCurrentPost();
+
+            // Player glow pulse
+            playerGlow.scale.setScalar(1 + Math.sin(time * 0.005) * 0.1);
+
+            renderer.render(scene, camera);
+        }
+
+        animate(0);
+    </script>
+</body>
+</html>
